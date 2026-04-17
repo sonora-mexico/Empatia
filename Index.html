@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Empatía X - Nivel Dios ULTRA</title>
+<style>
+body { font-family: Arial, sans-serif; background:#020617; color:white; margin:0; padding:10px; }
+header { padding:15px; text-align:center; background:linear-gradient(#0f172a,#1e293b); border-radius:0 0 20px 20px; }
+button { padding:12px 16px; margin:4px; border:none; border-radius:8px; cursor:pointer; background:#3b82f6; color:white; font-weight:bold; }
+button:hover { background:#2563eb; transform:scale(1.05); }
+button.danger { background:#ef4444; }
+button.danger:hover { background:#dc2626; }
+.card { background:#0f172a; margin:12px 0; padding:18px; border-radius:16px; box-shadow:0 4px 12px rgba(0,0,0,0.3); }
+.used { opacity:0.4; }
+.top { border:3px solid gold; box-shadow:0 0 20px gold; }
+img { width:100%; border-radius:12px; margin-top:12px; max-height:220px; object-fit:cover; }
+select,input { padding:10px; border-radius:8px; background:#1e293b; color:white; border:1px solid #475569; margin:5px; }
+#stats { text-align:center; padding:12px; background:#1e293b; margin:12px 0; border-radius:12px; font-size:1.1em; }
+#error { background:#ef4444; padding:12px; border-radius:12px; margin:12px 0; display:none; }
+</style>
+</head>
+<body>
+<header>
+<h2>⚡ Empatía X - Nivel Dios ULTRA</h2>
+<select id="tone">
+<option value="suave">😌 Suave</option>
+<option value="emocional">💔 Emocional</option>
+<option value="viral">🔥 Viral</option>
+<option value="impacto">⚡ Impacto</option>
+</select>
+<button onclick="generateTweets()">+10 Tweets 🔥</button>
+<button onclick="sortTop()">Top</button>
+<button onclick="exportCSV()">💾 CSV</button>
+<button class="danger" onclick="resetAll()">Reset Total</button>
+</header>
+<div id="error"></div>
+<div id="stats">Tweets: <span id="total">0</span> | 🔥 Top: <span id="topcount">0</span></div>
+<div id="tweets"></div>
+
+<script>
+let tweets = [];
+try {
+ tweets = JSON.parse(localStorage.getItem('tweets') || '[]');
+} catch(e) {
+ showError('LocalStorage corrupto → Reset auto.');
+ localStorage.removeItem('tweets');
+ tweets = [];
+}
+
+function showError(msg) {
+ document.getElementById('error').innerHTML = msg;
+ document.getElementById('error').style.display = 'block';
+ setTimeout(() => document.getElementById('error').style.display = 'none', 5000);
+}
+
+function scoreTweet(text) {
+ let score = 0;
+ if (/¿/.test(text)) score += 2;
+ if (text.length < 140) score += 2;
+ if (/\.\.\./.test(text)) score += 1;
+ if (/hoy/i.test(text)) score += 1;
+ if (/[\uD83C-\uDBFF\uDC00-\uDFFF]/.test(text)) score += 3; // emojis
+ if (/#\w+/.test(text)) score += 2;
+ if (/RT|comenta|share/i.test(text)) score += 1;
+ return score;
+}
+
+function randomMedia() {
+ const srcs = [
+  'https://picsum.photos/seed/empatia1/800/400',
+  'https://picsum.photos/seed/corazon/800/400',
+  'https://picsum.photos/seed/emocion/800/400',
+  'https://source.unsplash.com/800x400/?emotion'
+ ];
+ return {type: 'img', url: srcs[Math.floor(Math.random() * srcs.length)]};
+}
+
+function getFrases(tone) {
+ const frases = {
+  suave: [
+   "A veces solo hace falta un 'estoy aquí' para cambiar todo... 🤗",
+   "El silencio compartido vale más que mil consejos.",
+   "Un respiro profundo y todo fluye mejor hoy."
+  ],
+  emocional: [
+   "Ese vacío cuando extrañas lo que ya no está... 💔 ¿Sabes?",
+   "Las lágrimas limpian el alma, aunque duelan.",
+   "Perdonar duele, pero aferrarse destruye."
+  ],
+  viral: [
+   "El tweet que te hace '¡EXACTO!' 😂 RT si sí #EmpatiaX",
+   "De 0 a viral: la magia de conectar. ¿Tu historia?",
+   "Estadística: 90% responde esto. ¡Prueba!"
+  ],
+  impacto: [
+   "HOY decides: ¿seguir igual o romper el ciclo? ⚡",
+   "Si esto te toca, ACTÚA ahora. No mañana.",
+   "El cambio empieza con 1 paso. ¿El tuyo?"
+  ]
+ };
+ return frases[tone] || ['¡Conecta ya!'];
+}
+
+function createTweet() {
+ const tone = document.getElementById('tone').value;
+ const frases = getFrases(tone);
+ const base = frases[Math.floor(Math.random() * frases.length)];
+ const preguntas = [
+  '\n\n👉 ¿Te ha pasado?',
+  '\n\n¿Y tú qué piensas? 👇',
+  '\n\nRT si conecta #EmpatiaX',
+  '\n\n¡Comenta abajo!'
+ ];
+ const pregunta = preguntas[Math.floor(Math.random() * preguntas.length)];
+ const text = base + pregunta;
+ return {
+  text: text,
+  used: false,
+  media: randomMedia(),
+  score: scoreTweet(text),
+  tone: tone,
+  date: new Date().toISOString()
+ };
+}
+
+function generateTweets() {
+ for (let i = 0; i < 10; i++) {
+  tweets.push(createTweet());
+ }
+ save();
+ render();
+ updateStats();
+}
+
+function toggleUsed(i) {
+ tweets[i].used = !tweets[i].used;
+ save();
+ render();
+ updateStats();
+}
+
+function deleteTweet(i) {
+ tweets.splice(i, 1);
+ save();
+ render();
+ updateStats();
+}
+
+function sortTop() {
+ tweets.sort((a, b) => b.score - a.score);
+ save();
+ render();
+ updateStats();
+}
+
+function resetAll() {
+ if (confirm('¿Reset TOTAL? Pierdes todos los tweets.')) {
+  localStorage.removeItem('tweets');
+  tweets = [];
+  render();
+  updateStats();
+ }
+}
+
+function exportCSV() {
+ if (tweets.length === 0) return showError('No hay tweets para exportar.');
+ let csv = 'Tono,Texto,Score,Usado,Fecha\n';
+ tweets.forEach(t => {
+  csv += `"${t.tone}","${t.text.replace(/"/g, '""')}","${t.score}","${t.used}","${t.date}"\n`;
+ });
+ const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+ const url = URL.createObjectURL(blob);
+ const a = document.createElement('a');
+ a.href = url;
+ a.download = `empatia_x_${new Date().toISOString().slice(0,10)}.csv`;
+ a.click();
+ URL.revokeObjectURL(url);
+}
+
+function save() {
+ try {
+  localStorage.setItem('tweets', JSON.stringify(tweets));
+ } catch(e) {
+  showError('Error guardando. Limpia storage.');
+ }
+}
+
+function updateStats() {
+ document.getElementById('total').textContent = tweets.length;
+ const tops = tweets.filter(t => t.score >= 5).length;
+ document.getElementById('topcount').textContent = tops;
+}
+
+function postToX(i) {
+ const text = tweets[i].text;
+ const url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`;
+ window.open(url, '_blank', 'width=550,height=400');
+}
+
+function render() {
+ const container = document.getElementById('tweets');
+ container.innerHTML = '';
+ tweets.forEach((t, i) => {
+  const mediaHTML = `<img src="${t.media.url}" alt="Media" loading="lazy" onerror="this.src='https://picsum.photos/800/400?blur'">`;
+  const btnClass = t.used ? 'used' : '';
+  container.innerHTML += `
+   <div class="card ${t.score >= 5 ? 'top' : ''} ${btnClass}">
+    <div><strong>${t.tone.toUpperCase()}</strong> | 🔥 Score: ${t.score}</div>
+    <p>${t.text}</p>
+    ${mediaHTML}
+    <div style="margin-top:10px;">
+     <button onclick="toggleUsed(${i})">${t.used ? '✨ No usado' : '✅ Usado'}</button>
+     <button onclick="postToX(${i})">🚀 Publicar X</button>
+     <button class="danger" onclick="deleteTweet(${i})">🗑️ Borrar</button>
+    </div>
+   </div>
+  `;
+ });
+}
+
+render();
+updateStats();
+</script>
+</body>
+</html>
